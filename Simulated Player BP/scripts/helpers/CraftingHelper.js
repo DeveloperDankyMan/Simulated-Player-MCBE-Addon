@@ -73,7 +73,11 @@ class CraftingHelper {
     /**
      * Recursively traverses the recipe tree for item and returns the first base ingredient
      * (one with no crafting recipe) that the entity is missing, or null if none is found.
-     */ static getFirstMissingBaseIngredient(item, entity) {
+     */
+    static getFirstMissingBaseIngredient(item, entity, ancestry = new Set()) {
+        if (ancestry.has(item.id)) return null;
+        const nextAncestry = new Set(ancestry);
+        nextAncestry.add(item.id);
         const recipe = this.getRecipeForResult(item.id);
         if (!recipe) {
             //Base ingredient
@@ -100,7 +104,7 @@ class CraftingHelper {
             const base = this.getFirstMissingBaseIngredient({
                 id: ingredient.id,
                 amount: missingAmount
-            }, entity);
+            }, entity, nextAncestry);
             if (base !== null) return base;
         }
         return null;
@@ -128,17 +132,20 @@ class CraftingHelper {
                 amount
             }));
     }
-    static accumulateAllIngredients(item, totals) {
+    static accumulateAllIngredients(item, totals, ancestry = new Set()) {
+        if (ancestry.has(item.id)) return;
         totals.set(item.id, (totals.get(item.id) ?? 0) + item.amount);
         const recipe = this.getRecipeForResult(item.id);
         if (!recipe) return;
+        ancestry.add(item.id);
         const craftsNeeded = Math.ceil(item.amount / recipe.result.amount);
         for (const ingredient of recipe.ingredients){
             CraftingHelper.accumulateAllIngredients({
                 id: ingredient.id,
                 amount: craftsNeeded * ingredient.amount
-            }, totals);
+            }, totals, ancestry);
         }
+        ancestry.delete(item.id);
     }
     static getRawMaterialFromSmeltedMaterialType(resultId) {
         const rawMaterial = Object.entries(CraftingTreeData.RawMaterialToSmeltedMaterialMap).find(([, smeltedMaterial])=>smeltedMaterial === resultId);

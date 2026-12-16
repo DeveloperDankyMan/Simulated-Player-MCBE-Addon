@@ -23,13 +23,11 @@ export class PickupItemsStep extends Step {
     }
 
     onActiveTick() {
-        // AI Players delegates far pickup movement to minecraft:behavior.pickup_items.
-        // A real SimulatedPlayer cannot use that mob component, so far mode uses
-        // the SPlayer navigation adapter. Do not finish just because the player
-        // is momentarily stationary while a drop is still outside magnet range.
+        // SimulatedPlayers use native player pickup, so walk to drops until they
+        // are within ordinary pickup range rather than pulling them in.
         if (this.distanceType === "far") this.walkToNearestDrop();
 
-        if (this.distanceType === "far" && this.nearestDropDistance > TryPickupItemsProcedureData.ItemMagnetDistance + 0.5) {
+        if (this.distanceType === "far" && this.nearestDropDistance > TryPickupItemsProcedureData.PickupDistance) {
             this.stillTicks = 0;
             return;
         }
@@ -81,9 +79,8 @@ export class PickupItemsStep extends Step {
 
         this.nearestDropDistance = nearestDistance;
 
-        // Inside the magnet radius, stop walking and let the parent procedure
-        // teleport the item into pickup range. This prevents overshooting it.
-        if (nearestDistance <= TryPickupItemsProcedureData.ItemMagnetDistance + 0.5) {
+        // Let the game collect the drop once the player reaches native pickup range.
+        if (nearestDistance <= TryPickupItemsProcedureData.PickupDistance) {
             try { bot.stopMoving?.(); } catch {}
             this.lastTargetId = nearest.id;
             return;

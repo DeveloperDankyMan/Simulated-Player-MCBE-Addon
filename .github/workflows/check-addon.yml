@@ -1,0 +1,65 @@
+name: Check addon
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Simulated Player BP/**"
+      - "Simulated Player RP/**"
+      - ".github/workflows/check-addon.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "Simulated Player BP/**"
+      - "Simulated Player RP/**"
+      - ".github/workflows/check-addon.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate pack manifests
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          bp = json.loads(Path("Simulated Player BP/manifest.json").read_text())
+          rp = json.loads(Path("Simulated Player RP/manifest.json").read_text())
+
+          for name, manifest in (("BP", bp), ("RP", rp)):
+              version = manifest["header"]["version"]
+              if len(version) != 3 or any(not isinstance(part, int) for part in version):
+                  raise ValueError(f"{name} manifest version must contain three integers")
+              if any(module["version"] != version for module in manifest["modules"]):
+                  raise ValueError(f"{name} module versions do not match its header")
+
+          bp_dependencies = [d for d in bp.get("dependencies", []) if d.get("uuid") == rp["header"]["uuid"]]
+          rp_dependencies = [d for d in rp.get("dependencies", []) if d.get("uuid") == bp["header"]["uuid"]]
+          if len(bp_dependencies) != 1 or bp_dependencies[0]["version"] != rp["header"]["version"]:
+              raise ValueError("BP must depend on the current RP version")
+          if len(rp_dependencies) != 1 or rp_dependencies[0]["version"] != bp["header"]["version"]:
+              raise ValueError("RP must depend on the current BP version")
+          PY
+
+      - name: Check JavaScript syntax
+        run: |
+          find "Simulated Player BP" "Simulated Player RP" -type f -name "*.js" -print0 |
+            while IFS= read -r -d "" file; do
+              node --input-type=module --check < "$file"
+            done
+
+      - name: Verify addon archive packaging
+        run: |
+          package="$RUNNER_TEMP/addon-check.mcaddon"
+          zip -qr "$package" "Simulated Player BP" "Simulated Player RP"
+          unzip -tq "$package"

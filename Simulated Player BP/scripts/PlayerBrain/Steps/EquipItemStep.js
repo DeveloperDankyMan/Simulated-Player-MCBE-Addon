@@ -1,6 +1,7 @@
 import { EquipmentSlot, ItemStack } from "@minecraft/server";
 import EquipItemStepData from "../../data/PlayerBrain/Steps/EquipItemStepData.js";
 import { Step } from "../Step.js";
+import { PlayerActions } from "./PlayerActions.js";
 export class EquipItemStep extends Step {
     setItem(item) {
         this.item = item;
@@ -92,7 +93,7 @@ export class EquipItemStep extends Step {
             if (slot > 8) {
                 const free = [0, 1, 2, 3, 4, 5, 6, 7, 8].find((i) => !inventory.getItem(i));
                 if (free === undefined) return false;
-                inventory.moveItem(slot, free, inventory);
+                PlayerActions.moveWithin(inventory, slot, free);
                 slot = free;
             }
             bot.selectedSlotIndex = slot;

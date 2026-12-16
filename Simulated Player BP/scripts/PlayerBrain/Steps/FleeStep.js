@@ -3,6 +3,8 @@ import { NearbyEnemiesVar } from "../Context/NearbyEnemiesVar.js";
 import { findStandableNear, isStandablePosition } from "../../utils/StandablePosition.js";
 import { Step } from "../Step.js";
 
+const MAX_NAVIGATION_FAILURES = 3;
+
 /** Flee from nearby threats using native SimulatedPlayer navigation. */
 export class FleeStep extends Step {
     onEnter() {
@@ -63,6 +65,12 @@ export class FleeStep extends Step {
         return null;
     }
 
+    recordNavigationFailure(message) {
+        this.navigationFailures++;
+        if (this.navigationFailures === 1) console.warn(`[FleeStep] ${message}`);
+        if (this.navigationFailures >= MAX_NAVIGATION_FAILURES) this.fail();
+    }
+
     flee(threats = this.getThreats()) {
         if (!this.entity?.isValid) return this.fail();
         if (threats.length === 0) return this.complete();
@@ -93,9 +101,8 @@ export class FleeStep extends Step {
         const z = me.z + dz * FleeStepData.RunDistance;
         const point = this.findFleePoint(x, z, me.y);
         if (!point) {
-            this.navigationFailures++;
             try { (this.context.controller?.entity === this.entity ? this.context.controller : this.entity).isSprinting = false; } catch {}
-            if (this.navigationFailures === 1) console.warn("[FleeStep] could not find a walkable escape point");
+            this.recordNavigationFailure("could not find a walkable escape point");
             return;
         }
 
@@ -111,15 +118,13 @@ export class FleeStep extends Step {
                 || (result?.isFullPath === false && (result.getPath?.() ?? []).length === 0);
             if (rejected) {
                 actor.isSprinting = false;
-                this.navigationFailures++;
-                if (this.navigationFailures === 1) console.warn("[FleeStep] SimulatedPlayer rejected the escape path");
+                this.recordNavigationFailure("SimulatedPlayer rejected the escape path");
                 return;
             }
             this.navigationFailures = 0;
         } catch (error) {
             try { actor.isSprinting = false; } catch {}
-            this.navigationFailures++;
-            if (this.navigationFailures === 1) console.warn(`[FleeStep] navigation request failed: ${error}`);
+            this.recordNavigationFailure(`navigation request failed: ${error}`);
         }
     }
 }

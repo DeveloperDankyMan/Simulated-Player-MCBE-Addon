@@ -199,37 +199,45 @@ export class CraftItemsProcedure extends Procedure {
         return new V3(location).setDimension(overworld);
     }
     determineNextCraft() {
-        if (this.itemQueue.length === 0) return this.broadcastSignal("onComplete");
-        const entry = this.itemQueue[0];
-        const recipe = CraftingHelper.getRecipeForResult(entry.id);
-        if (!recipe) { return this.broadcastSignal("onFailure"); }
-        const missingIngredients = [];
-        let hasMissingBaseIngredient = false;
-        for (const ingredient of recipe.ingredients){
-            const totalNeeded = entry.remainingCrafts * ingredient.amount;
-            const currentCount = CraftingHelper.getItemCountForIngredient(this.context.entity, ingredient);
-            if (currentCount >= totalNeeded) continue;
-            const ingredientRecipe = CraftingHelper.getRecipeForResult(ingredient.id);
-            if (!ingredientRecipe) {
-                hasMissingBaseIngredient = true;
-                continue; //Base (uncraftable) ingredient missing
+        const resolving = new Set();
+        while (this.itemQueue.length > 0) {
+            const entry = this.itemQueue[0];
+            if (resolving.has(entry.id)) {
+                console.warn(`[Brain] crafting recipe dependency cycle detected at ${entry.id}`);
+                return this.broadcastSignal("onFailure");
             }
-            const missingAmount = totalNeeded - currentCount;
-            const remainingCrafts = Math.ceil(missingAmount / ingredientRecipe.result.amount);
-            missingIngredients.push({
-                id: ingredient.id,
-                remainingCrafts: remainingCrafts
-            });
-        }
-        if (missingIngredients.length > 0) {
-            // Prepend missing ingredients so they are crafted before the current item
-            this.itemQueue.unshift(...missingIngredients);
-            this.determineNextCraft();
-        } else if (hasMissingBaseIngredient) {
+            resolving.add(entry.id);
+
+            const recipe = CraftingHelper.getRecipeForResult(entry.id);
+            if (!recipe) return this.broadcastSignal("onFailure");
+            const missingIngredients = [];
+            let hasMissingBaseIngredient = false;
+            for (const ingredient of recipe.ingredients) {
+                const totalNeeded = entry.remainingCrafts * ingredient.amount;
+                const currentCount = CraftingHelper.getItemCountForIngredient(this.context.entity, ingredient);
+                if (currentCount >= totalNeeded) continue;
+                const ingredientRecipe = CraftingHelper.getRecipeForResult(ingredient.id);
+                if (!ingredientRecipe) {
+                    hasMissingBaseIngredient = true;
+                    continue;
+                }
+                const missingAmount = totalNeeded - currentCount;
+                const remainingCrafts = Math.ceil(missingAmount / ingredientRecipe.result.amount);
+                missingIngredients.push({ id: ingredient.id, remainingCrafts });
+            }
+
+            if (missingIngredients.length > 0) {
+                if (missingIngredients.some((ingredient) => resolving.has(ingredient.id))) {
+                    console.warn(`[Brain] crafting recipe dependency cycle detected at ${entry.id}`);
                     return this.broadcastSignal("onFailure");
-        } else {
-            this.startNextCraft();
+                }
+                this.itemQueue.unshift(...missingIngredients);
+                continue;
+            }
+            if (hasMissingBaseIngredient) return this.broadcastSignal("onFailure");
+            return this.startNextCraft();
         }
+        return this.broadcastSignal("onComplete");
     }
     shouldEnsureCraftingTable() {
         //Already queued to craft a table

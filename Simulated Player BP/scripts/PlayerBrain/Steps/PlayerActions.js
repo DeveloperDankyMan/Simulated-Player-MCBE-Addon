@@ -28,13 +28,22 @@ export class PlayerActions {
         }
     }
 
-    /**
-     * Move a stack within one container. Container.moveItem needs the destination
-     * container as its third argument (even when it is the same one); calling it
-     * with two throws, which is why a tool in the pack never reached the hand.
-     */
+    /** Move a stack between slots in the same container without Container.moveItem. */
     static moveWithin(inventory, from, to) {
-        inventory.moveItem(from, to, inventory);
+        const item = inventory.getItem(from);
+        if (!item) throw new Error(`Cannot move an empty inventory slot: ${from}`);
+        if (inventory.getItem(to)) throw new Error(`Cannot move into occupied inventory slot: ${to}`);
+        inventory.setItem(to, item);
+        try {
+            inventory.setItem(from, undefined);
+        } catch (error) {
+            try {
+                inventory.setItem(to, undefined);
+            } catch (rollbackError) {
+                console.error(`[Brain] inventory move rollback failed: ${rollbackError}`);
+            }
+            throw error;
+        }
     }
 
     /** First empty hotbar slot, or -1. */

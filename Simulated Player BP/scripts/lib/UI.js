@@ -32,7 +32,15 @@ export default new class {
      */
     async #show(form, player, maxRetries = 40) {
         for (let i = 0; i <= maxRetries; i++) {
-            const response = await form.show(player);
+            let response;
+            try {
+                response = await form.show(player);
+            } catch (error) {
+                if (error?.name === 'FormRejectError' && error?.message === 'Player quit before responding') {
+                    return { canceled: true, cancelationReason: 'UserClosed' };
+                }
+                throw error;
+            }
             if (!response.canceled || response.cancelationReason !== 'UserBusy') return response;
             await new Promise((resolve) => system.runTimeout(resolve, 5));
         }
