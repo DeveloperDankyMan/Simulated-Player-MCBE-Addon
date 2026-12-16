@@ -1,0 +1,83 @@
+{
+  "format_version": 2,
+  "metadata": {
+    "authors": [
+      "Nil"
+    ],
+    "generated_with": {
+      "bridge": [
+        "2.7.54"
+      ],
+      "dash": [
+        "0.11.7"
+      ]
+    }
+  },
+  "header": {
+    "name": "Simulated Player",
+    "description": "Simulated players that act like AI Players. Includes a Persona hair/eye catalog metadata resolver; native SimulatedPlayer appearance remains game-rendered.",
+    "min_engine_version": [
+      1,
+      26,
+      0
+    ],
+    "uuid": "6de22917-4cf3-4fdb-b052-c070077adec5",
+    "version": [
+      1,
+      0,
+      25
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "f6812d4e-8e31-4dae-82d4-0b6a6b54cb8c",
+      "version": [
+        1,
+        0,
+        25
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "ea60e9e8-b0fd-4d08-a12f-c57947d722fc",
+      "entry": "scripts/main.js",
+      "version": [
+        1,
+        0,
+        25
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "76724d59-e96b-4df8-aead-7732f8d0f05c",
+      "version": [
+        1,
+        0,
+        18
+      ]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": [
+        2,
+        11,
+        0
+      ]
+    },
+    {
+      "module_name": "@minecraft/server-gametest",
+      "version": "1.0.0-beta"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": [
+        2,
+        3,
+        0
+      ]
+    }
+  ]
+}

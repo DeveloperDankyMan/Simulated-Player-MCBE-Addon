@@ -1,0 +1,52 @@
+{
+  "format_version": 2,
+  "metadata": {
+    "authors": [
+      "Nil"
+    ],
+    "generated_with": {
+      "bridge": [
+        "2.7.54"
+      ],
+      "dash": [
+        "0.11.7"
+      ]
+    }
+  },
+  "header": {
+    "name": "Simulated Player",
+    "description": "Resource pack for Simulated Player. Native Persona rendering is used; no global player renderer override.",
+    "min_engine_version": [
+      1,
+      26,
+      0
+    ],
+    "uuid": "76724d59-e96b-4df8-aead-7732f8d0f05c",
+    "version": [
+      1,
+      0,
+      23
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "29a31906-89e7-435a-a53e-64e668bfe882",
+      "version": [
+        1,
+        0,
+        23
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "6de22917-4cf3-4fdb-b052-c070077adec5",
+      "version": [
+        1,
+        0,
+        22
+      ]
+    }
+  ]
+}

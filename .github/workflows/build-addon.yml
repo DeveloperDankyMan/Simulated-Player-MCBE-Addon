@@ -1,0 +1,89 @@
+name: Build and release addon
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Simulated Player BP/**"
+      - "Simulated Player RP/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: addon-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Bump pack versions
+        id: version
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          bp_path = Path("Simulated Player BP/manifest.json")
+          rp_path = Path("Simulated Player RP/manifest.json")
+          bp = json.loads(bp_path.read_text())
+          rp = json.loads(rp_path.read_text())
+
+          versions = [tuple(bp["header"]["version"]), tuple(rp["header"]["version"])]
+          if any(len(version) != 3 or any(not isinstance(part, int) for part in version) for version in versions):
+              raise ValueError("Pack versions must be three integer components")
+          current = max(versions)
+          version = [current[0], current[1], current[2] + 1]
+
+          bp["header"]["version"] = version
+          rp["header"]["version"] = version
+          for module in bp["modules"]:
+              module["version"] = version
+          for module in rp["modules"]:
+              module["version"] = version
+          for dependency in bp.get("dependencies", []):
+              if dependency.get("uuid") == rp["header"]["uuid"]:
+                  dependency["version"] = version
+          for dependency in rp.get("dependencies", []):
+              if dependency.get("uuid") == bp["header"]["uuid"]:
+                  dependency["version"] = version
+
+          for path, manifest in ((bp_path, bp), (rp_path, rp)):
+              path.write_text(json.dumps(manifest, indent=2) + "\n")
+
+          version_text = ".".join(map(str, version))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"version={version_text}\n")
+          PY
+
+      - name: Build .mcaddon package
+        run: |
+          package="$RUNNER_TEMP/Simulated_Player-v${{ steps.version.outputs.version }}.mcaddon"
+          zip -qr "$package" "Simulated Player BP" "Simulated Player RP"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+
+      - name: Commit version update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "Simulated Player BP/manifest.json" "Simulated Player RP/manifest.json"
+          git commit -m "chore: release v${{ steps.version.outputs.version }} [skip ci]"
+          git push origin HEAD:main
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v${{ steps.version.outputs.version }}"
+          gh release create "$tag" "$PACKAGE" \
+            --title "$tag" \
+            --notes "Automated addon package for version $tag." \
+            --target "$(git rev-parse HEAD)"
