@@ -1,5 +1,4 @@
 import { Direction, ItemStack } from "@minecraft/server";
-import { LocationVar } from "../Context/LocationVar.js";
 import PlaceBlockStepData from "../../data/PlayerBrain/Steps/PlaceBlockStepData.js";
 import V3 from "../../helpers/Vectors/V3.js";
 import VirtualInventoryComponent from "../../inventory/VirtualInventoryComponent.js";
@@ -14,9 +13,9 @@ const INTERACTIVE = /chest|barrel|furnace|smoker|crafting_table|_door$|trapdoor|
 
 /** How long to wait between placement attempts. */
 const ATTEMPT_INTERVAL = 6;
-/** How many player placement attempts before the world fallback. */
+/** Attempts before a native player placement is considered unsuccessful. */
 const MAX_ATTEMPTS = 3;
-/** Attempts allowed when something is waiting on the block, such as pillaring. */
+/** Attempts allowed when placement must happen immediately, such as pillaring. */
 const URGENT_MAX_ATTEMPTS = 12;
 
 export class PlaceBlockStep extends Step {
@@ -68,23 +67,17 @@ export class PlaceBlockStep extends Step {
         const due = delay + this.attempts * interval;
         if (this.activeTicks < due) return;
 
-        // Only pillaring and bridging may fall back to a world edit. Anything
-        // else fails so the parent picks another spot and walks there.
-        if (this.attempts >= maxAttempts) return this.urgent ? this.placeDirectly() : this.broadcastSignal("onFailure");
+        if (this.attempts >= maxAttempts) return this.broadcastSignal("onFailure");
 
         this.attempts++;
         if (this.placeBlockAsPlayer()) {
             this.finish();
             return;
         }
-        // For urgent (pillaring) placements, fall back to direct placement sooner
-        // if the player action keeps failing, so the bot does not get stuck.
-        if (this.urgent && this.attempts >= 4) return this.placeDirectly();
     }
 
     finish() {
         this.done = true;
-        this.tryRotateBlockTowardsEntity(this.dimension());
         if (this.removeFromInventory && !this.consumed) {
             VirtualInventoryComponent.get(this.context.entity)?.removeItem?.(new ItemStack(this.permutation.type.id));
         }
@@ -137,19 +130,6 @@ export class PlaceBlockStep extends Step {
         return placed;
     }
 
-    /** Safety net only: an engine that gives the player no placement action. */
-    placeDirectly() {
-        const dimension = this.dimension();
-        const currentBlock = BlockUtils.fromV3(this.location);
-        if (!currentBlock?.isValid || !BlockUtils.isOverrideable(currentBlock.permutation)) return this.broadcastSignal("onFailure");
-        try {
-            dimension.setBlockPermutation(this.location, this.permutation);
-        } catch (error) {
-            console.warn("[Brain] world place failed: " + error);
-        }
-        this.finish();
-    }
-
     isOccupiedByBlockingEntity(location, dimension) {
         const entities = dimension.getEntities({
             location: location,
@@ -157,29 +137,6 @@ export class PlaceBlockStep extends Step {
             excludeTypes: PlaceBlockStepData.NonBlockingEntityTypes
         });
         return entities.some((entity) => entity.id !== this.context.entity.id);
-    }
-
-    tryRotateBlockTowardsEntity(dimension) {
-        if (!this.permutation || !this.location) return false;
-        const block = dimension?.getBlock?.(this.location);
-        if (block === undefined || block === null) return false;
-        const entityLocation = this.context.getValue(LocationVar).$.grid();
-        const blockLocation = new V3(this.location).grid();
-        const dx = entityLocation.x - blockLocation.x;
-        const dz = entityLocation.z - blockLocation.z;
-        let facing;
-        if (Math.abs(dx) >= Math.abs(dz)) {
-            facing = dx > 0 ? "east" : "west";
-        } else {
-            facing = dz > 0 ? "south" : "north";
-        }
-        if (this.permutation.getState("minecraft:cardinal_direction") === undefined) return false;
-        try {
-            block.setPermutation(this.permutation.withState("minecraft:cardinal_direction", facing));
-        } catch {
-            return false;
-        }
-        return true;
     }
 
     constructor(...args) {

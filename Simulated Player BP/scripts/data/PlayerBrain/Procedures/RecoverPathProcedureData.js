@@ -2,11 +2,9 @@ import { TicksPerSecond } from "@minecraft/server";
 class RecoverPathProcedureData {
 }
 RecoverPathProcedureData.Priority = 0;
-/** The number of ticks after breaking the block before applying the impulse */ RecoverPathProcedureData.PillarBreakImpulseDelay = 2;
-/** The strength of the impulse applied when performing a pillar action */ RecoverPathProcedureData.PillarImpulseStrength = 1.4;
-/** The strength of the impulse applied when performing a pillar action while swimming */ RecoverPathProcedureData.SwimmingPillarImpulseStrength = 1.8;
-/** Tick interval between upward jump/impulse pulses during a pillar action. */ RecoverPathProcedureData.PillarPulseInterval = 2;
-	/** Maximum ticks to wait for the entity to clear 1 block above its original position before placing; acts as a safety timeout */ RecoverPathProcedureData.PillarBlockPlaceMaxWait = 10;
+/** Ticks to wait after breaking obstructions before starting the pillar jump. */ RecoverPathProcedureData.PillarJumpDelay = 2;
+/** Tick interval between native jump attempts during pillar recovery. */ RecoverPathProcedureData.PillarPulseInterval = 2;
+/** Maximum ticks to wait for the player to clear 1 block above its original position. */ RecoverPathProcedureData.PillarBlockPlaceMaxWait = 10;
 /** Minimum y difference above the entity to prefer a pillar action */ RecoverPathProcedureData.PillarYThreshold = 2;
 /** Maximum y difference below the entity to prefer a dig action */ RecoverPathProcedureData.DigYThreshold = -1;
 /** The duration of the slowness effect when recovering */ RecoverPathProcedureData.SlownessDuration = 0 * TicksPerSecond;
