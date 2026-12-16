@@ -11,6 +11,7 @@ import BlockUtils from "../../utils/BlockUtils.js";
 import { BuildBlockProcedure } from "./BuildBlockProcedure.js";
 import { MineBlockProcedure } from "./MineBlockProcedure.js";
 import { SwapToItemProcedure } from "./SwapToItemProcedure.js";
+import { PlayerActions } from "../Steps/PlayerActions.js";
 const registry = [
     MineBlockProcedure,
     BuildBlockProcedure
@@ -118,15 +119,28 @@ export class RecoverPathProcedure extends Procedure {
             if (!mineSucceeded) return false;
             hasMined = true;
         }
-        if (hasMined) await AsyncUtils.delay(RecoverPathProcedureData.PillarBreakImpulseDelay);
+        if (hasMined) await AsyncUtils.delay(RecoverPathProcedureData.PillarJumpDelay);
         if (!entity.isValid) return false;
-        const strength = (this.context.entity.isInWater === true || this.context.entity.isSwimming === true) ? RecoverPathProcedureData.SwimmingPillarImpulseStrength : RecoverPathProcedureData.PillarImpulseStrength;
-        entity.applyImpulse(new V3(0, strength, 0));
         this.centerEntity();
-        await AsyncUtils.waitForConditionWithTimeout(()=>!entity.isValid || entity.location.y >= feetLocation.y + 1, RecoverPathProcedureData.PillarBlockPlaceMaxWait);
+        PlayerActions.jump(this.context);
+        let ticksSinceJump = 0;
+        const didRise = await AsyncUtils.waitForConditionWithTimeout(()=>{
+            if (!entity.isValid || entity.location.y >= feetLocation.y + 1) return true;
+            ticksSinceJump++;
+            if (ticksSinceJump >= RecoverPathProcedureData.PillarPulseInterval) {
+                ticksSinceJump = 0;
+                PlayerActions.jump(this.context);
+            }
+            return false;
+        }, RecoverPathProcedureData.PillarBlockPlaceMaxWait);
+        if (!entity.isValid || !didRise || entity.location.y < feetLocation.y + 1) {
+            console.warn("[Brain] pillar recovery could not jump high enough to place a block");
+            return false;
+        }
         const pathingBlock = this.getPathingBlockPermutation(false);
-        this.context.getValue(PillarBlockLocationsVar).push(feetLocation);
-        return this.waitForBuildBlock(pathingBlock, feetLocation, true);
+        const placed = await this.waitForBuildBlock(pathingBlock, feetLocation, true);
+        if (placed) this.context.getValue(PillarBlockLocationsVar).push(feetLocation);
+        return placed;
     }
     async runBridgeAction() {
         if (!this.canPlaceBlocks) return false;
@@ -136,8 +150,9 @@ export class RecoverPathProcedure extends Procedure {
         const currentBlock = BlockUtils.fromV3(bridgeLocation);
         const pathingBlock = this.getPathingBlockPermutation(true);
         if (BlockUtils.isOverrideable(currentBlock?.permutation)) {
-            this.context.getValue(PillarBlockLocationsVar).push(bridgeLocation);
-            return this.waitForBuildBlock(pathingBlock, bridgeLocation);
+            const placed = await this.waitForBuildBlock(pathingBlock, bridgeLocation);
+            if (placed) this.context.getValue(PillarBlockLocationsVar).push(bridgeLocation);
+            return placed;
         }
         return true;
     }
