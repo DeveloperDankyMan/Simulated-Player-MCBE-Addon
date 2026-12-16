@@ -1,5 +1,4 @@
 import { TicksPerSecond } from "@minecraft/server";
-import { LocationVar } from "../Context/LocationVar.js";
 import { PickupItemsStep } from "../Steps/PickupItemsStep.js";
 import TryPickupItemsProcedureData from "../../data/PlayerBrain/Procedures/TryPickupItemsProcedureData.js";
 import InventoryHelper from "../../inventory/InventoryHelper.js";
@@ -17,7 +16,6 @@ export class TryPickupItemsProcedure extends Procedure {
     }
 
     onEnter() {
-        this.nearbyItems = [];
         VirtualInventoryComponent.get(this.context.entity)?.mergeAndCompact?.();
         const pickupItemsStep = this.getSubstate(PickupItemsStep);
         pickupItemsStep.setDistanceType(this.distanceType);
@@ -25,55 +23,33 @@ export class TryPickupItemsProcedure extends Procedure {
     }
 
     onExit(exitType) {
-        this.nearbyItems = [];
         if (exitType !== ExitType.Standard) return;
         VirtualInventoryComponent.get(this.context.entity)?.mergeAndCompact?.();
     }
 
     onActiveTick() {
         if (this.currentSubstate?.is(ThrowItemProcedure)) return;
-
-        // Match AI Players: first process the last magnet batch, then periodically
-        // pull nearby drops to the native player's location. The near pickup step
-        // itself never walks away from a mined block.
         this.tryPickupNearbyItems();
-        if (this.activeTicks % TryPickupItemsProcedureData.ItemMagnetInterval !== 0) return;
-        this.applyItemMagnet();
-    }
-
-    applyItemMagnet() {
-        const entity = this.context.entity;
-        if (!entity?.isValid || !entity.dimension) return;
-
-        const current = this.context.getValue(LocationVar) ?? entity.location;
-        const location = { x: current.x, y: current.y, z: current.z };
-        let nearbyItems;
-        try {
-            nearbyItems = entity.dimension.getEntities({
-                location,
-                type: "minecraft:item",
-                excludeTags: IGNORED_ITEM_TAGS,
-                maxDistance: TryPickupItemsProcedureData.ItemMagnetDistance
-            });
-        } catch {
-            this.nearbyItems = [];
-            return;
-        }
-
-        this.nearbyItems = nearbyItems;
-        for (const item of nearbyItems) {
-            if (!item?.isValid) continue;
-            try { item.teleport(location); } catch { /* item despawned or became invalid */ }
-        }
     }
 
     tryPickupNearbyItems() {
         const entity = this.context.entity;
         const virtualInventory = VirtualInventoryComponent.get(entity);
-        if (!entity?.isValid || !virtualInventory) return;
+        if (!entity?.isValid || !entity.dimension || !virtualInventory) return;
 
         const ownerTag = `simulated:owner.${entity.nameTag}`;
-        for (const item of this.nearbyItems) {
+        let nearbyItems;
+        try {
+            nearbyItems = entity.dimension.getEntities({
+                location: entity.location,
+                type: "minecraft:item",
+                excludeTags: IGNORED_ITEM_TAGS,
+                maxDistance: TryPickupItemsProcedureData.PickupDistance
+            });
+        } catch {
+            return;
+        }
+        for (const item of nearbyItems) {
             if (!item?.isValid) continue;
             try {
                 if (item.hasTag(ownerTag)) item.removeTag(ownerTag);
@@ -119,7 +95,6 @@ export class TryPickupItemsProcedure extends Procedure {
         super(...args);
         this.timeoutDuration = 30 * TicksPerSecond;
         this.distanceType = "near";
-        this.nearbyItems = [];
     }
 }
 

@@ -1,5 +1,6 @@
 import { EquipmentSlot } from "@minecraft/server";
 import { EquipItemStep } from "../Steps/EquipItemStep.js";
+import { PlayerActions } from "../Steps/PlayerActions.js";
 import SwapToItemProcedureData from "../../data/PlayerBrain/Procedures/SwapToItemProcedureData.js";
 import { InventoryData } from "../../data/InventoryData.js";
 import { Procedure } from "../Procedure.js";
@@ -60,7 +61,7 @@ export class SwapToItemProcedure extends Procedure {
             if (slot > 8) {
                 const free = [0, 1, 2, 3, 4, 5, 6, 7, 8].find((i) => !inventory.getItem(i));
                 if (free === undefined) return false;
-                inventory.moveItem(slot, free, inventory);
+                PlayerActions.moveWithin(inventory, slot, free);
                 slot = free;
             }
             bot.selectedSlotIndex = slot;
