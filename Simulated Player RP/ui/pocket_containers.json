@@ -1,0 +1,13 @@
+{
+	/* created by r4isen1920 | MIT License — adapted for Simulated Player */
+
+	"namespace": "pocket_containers",
+
+	/* Allow custom name overrides. The projector nameTag is "_spui:inventory:<bot>",
+	   so strip the 16 character prefix or touch players see the raw protocol string. */
+	"header_area/container_header": {
+		"$container_name": "$container_title",
+		"$new_custom_name|default": "($container_name - ('%.16s' * $container_name))",
+		"$header_label": "$new_custom_name"
+	}
+}
